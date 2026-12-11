@@ -1,0 +1,20 @@
+return {
+	PluginName = "Teleport To",
+	PluginDescription = "Teleports to players",
+	Commands = {
+		tpto = {
+			ListName = "tpto [player]",
+			Description = "Teleports to a player (name, nearest, random)",
+			Aliases = {},
+			Function = function(args, speaker)
+				local names = getPlayer(args[1] or "nearest", speaker)
+				local target = names[1] and Players:FindFirstChild(names[1])
+				if not target then return notify("Teleport To", "Player not found") end
+				local mine, theirs = getRoot(speaker.Character), getRoot(target.Character)
+				if not mine or not theirs then return notify("Teleport To", "Character not loaded") end
+				mine.CFrame = theirs.CFrame * CFrame.new(0, 0, 3)
+				notify("Teleport To", "Teleported to " .. target.DisplayName)
+			end,
+		},
+	},
+}

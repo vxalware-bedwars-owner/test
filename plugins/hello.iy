@@ -1,0 +1,16 @@
+return {
+	PluginName = "Hello",
+	PluginDescription = "Says hi",
+	Commands = {
+		hello = {
+			ListName = "hello [text]",
+			Description = "Shows a hello notification",
+			Aliases = {"hey"},
+			Function = function(args, speaker)
+				local text = getstring(1, args)
+				if text == "" then text = speaker.DisplayName end
+				notify("Hello", "Hi " .. text .. "!")
+			end,
+		},
+	},
+}

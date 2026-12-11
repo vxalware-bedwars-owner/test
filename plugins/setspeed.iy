@@ -1,0 +1,30 @@
+local defaultSpeed = 16
+
+return {
+	PluginName = "Set Speed",
+	PluginDescription = "Walk speed with arguments",
+	Commands = {
+		setspeed = {
+			ListName = "setspeed [num]",
+			Description = "Sets your walk speed",
+			Aliases = {"sspeed"},
+			Function = function(args, speaker)
+				local hum = speaker.Character and speaker.Character:FindFirstChildOfClass("Humanoid")
+				if not hum then return notify("Set Speed", "No humanoid") end
+				local value = isNumber(args[1]) and tonumber(args[1]) or defaultSpeed
+				hum.WalkSpeed = value
+				notify("Set Speed", "Walk speed is now " .. value)
+			end,
+		},
+		resetspeed = {
+			ListName = "resetspeed",
+			Description = "Puts your walk speed back to 16",
+			Aliases = {},
+			Function = function(args, speaker)
+				local hum = speaker.Character and speaker.Character:FindFirstChildOfClass("Humanoid")
+				if hum then hum.WalkSpeed = defaultSpeed end
+				notify("Set Speed", "Walk speed reset")
+			end,
+		},
+	},
+}

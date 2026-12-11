@@ -1,0 +1,162 @@
+local FILE = "Novoline/keystrokes.json"
+local env = getgenv and getgenv() or _G
+if type(env.__nvKeystrokesCleanup) == "function" then pcall(env.__nvKeystrokesCleanup) end
+
+local K = {on = false}
+pcall(function()
+	if isfile(FILE) then
+		local d = HttpService:JSONDecode(readfile(FILE))
+		K.on = d.on == true
+		K.x = tonumber(d.x)
+		K.y = tonumber(d.y)
+		if K.y and K.y < 0 then K.x, K.y = nil, nil end
+	end
+end)
+local function save()
+	pcall(function()
+		if not isfolder("Novoline") then makefolder("Novoline") end
+		writefile(FILE, HttpService:JSONEncode(K))
+	end)
+end
+
+local WHITE = Color3.fromRGB(242, 242, 244)
+local SUBTLE = Color3.fromRGB(150, 150, 156)
+local PAD, SIZE, GAP = 12, 42, 6
+local STEP = SIZE + GAP
+local INNER = SIZE * 3 + GAP * 2
+local HALF = (INNER - GAP) / 2
+local CARD_W = INNER + PAD * 2
+local CARD_H = STEP * 3 + 30 + PAD * 2
+local KEYMAP = {[Enum.KeyCode.W] = "W", [Enum.KeyCode.A] = "A", [Enum.KeyCode.S] = "S", [Enum.KeyCode.D] = "D", [Enum.KeyCode.Space] = "Space"}
+local MOUSEMAP = {[Enum.UserInputType.MouseButton1] = "LMB", [Enum.UserInputType.MouseButton2] = "RMB"}
+local DOWN = TweenInfo.new(0.06, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+local UP = TweenInfo.new(0.32, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+local POP = TweenInfo.new(0.36, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+
+local card, holder
+local keys, cpsLabels, clicks, conns = {}, {}, {LMB = {}, RMB = {}}, {}
+
+local function make(class, props, parent)
+	local o = Instance.new(class)
+	for k, v in props do o[k] = v end
+	o.Parent = parent
+	return o
+end
+
+local function key(name, label, x, y, w, h, size)
+	local f = make("Frame", {Name = name, Position = UDim2.fromOffset(PAD + x, PAD + y), Size = UDim2.fromOffset(w, h), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.955, BorderSizePixel = 0, ZIndex = 42}, card)
+	make("UICorner", {CornerRadius = UDim.new(0, 12)}, f)
+	local stroke = make("UIStroke", {Color = Color3.new(1, 1, 1), Transparency = 0.93, Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border}, f)
+	local scale = make("UIScale", {Scale = 1}, f)
+	local text = make("TextLabel", {BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Font = Enum.Font.GothamBold, TextSize = size or 14, TextColor3 = WHITE, TextTransparency = 0.25, Text = label, ZIndex = 43}, f)
+	keys[name] = {frame = f, stroke = stroke, scale = scale, text = text}
+	return keys[name]
+end
+
+local function press(name, down)
+	local k = keys[name]
+	if not k then return end
+	local info = down and DOWN or UP
+	TweenService:Create(k.frame, info, {BackgroundTransparency = down and 0.78 or 0.955}):Play()
+	TweenService:Create(k.stroke, info, {Transparency = down and 0.7 or 0.93}):Play()
+	TweenService:Create(k.text, info, {TextTransparency = down and 0 or 0.25}):Play()
+	TweenService:Create(k.scale, down and DOWN or POP, {Scale = down and 0.92 or 1}):Play()
+end
+
+local function placeDefault()
+	local vp = workspace.CurrentCamera.ViewportSize
+	local x = math.clamp(K.x or 24, 8, math.max(8, vp.X - CARD_W - 8))
+	local y = math.clamp(K.y or (vp.Y - CARD_H - 24), 8, math.max(8, vp.Y - CARD_H - 8))
+	card.Position = UDim2.fromOffset(x, y)
+end
+
+local function build()
+	if Novoline and Novoline.Overlay then
+		card = Novoline.Overlay(CARD_W, CARD_H, function(pos)
+			K.x, K.y = pos.X.Offset, pos.Y.Offset
+			save()
+		end)
+	else
+		holder = make("ScreenGui", {Name = "NV_Keys", ResetOnSpawn = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling}, gethui and gethui() or COREGUI)
+		card = make("Frame", {Size = UDim2.fromOffset(CARD_W, CARD_H), BackgroundColor3 = Color3.fromRGB(14, 14, 16), BorderSizePixel = 0}, holder)
+		make("UICorner", {CornerRadius = UDim.new(0, 24)}, card)
+	end
+	card.Name = "Keystrokes"
+	placeDefault()
+	key("W", "W", STEP, 0, SIZE, SIZE)
+	key("A", "A", 0, STEP, SIZE, SIZE)
+	key("S", "S", STEP, STEP, SIZE, SIZE)
+	key("D", "D", STEP * 2, STEP, SIZE, SIZE)
+	for i, name in {"LMB", "RMB"} do
+		local k = key(name, name, (i - 1) * (HALF + GAP), STEP * 2, HALF, SIZE, 12)
+		k.text.Size = UDim2.new(1, 0, 0, 22)
+		k.text.Position = UDim2.fromOffset(0, 4)
+		cpsLabels[name] = make("TextLabel", {BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 22), Size = UDim2.new(1, 0, 0, 14), Font = Enum.Font.GothamMedium, TextSize = 10, TextColor3 = SUBTLE, Text = "0 CPS", ZIndex = 43}, k.frame)
+	end
+	key("Space", "SPACE", 0, STEP * 3, INNER, 30, 11)
+end
+
+local function onInput(input, gp, down)
+	local name = MOUSEMAP[input.UserInputType]
+	if name then
+		if down then table.insert(clicks[name], os.clock()) end
+		press(name, down)
+		return
+	end
+	if input.UserInputType ~= Enum.UserInputType.Keyboard then return end
+	name = KEYMAP[input.KeyCode]
+	if not name then return end
+	if down and gp and UserInputService:GetFocusedTextBox() then return end
+	press(name, down)
+end
+
+local function set(on)
+	K.on = on and true or false
+	for _, c in conns do c:Disconnect() end
+	conns = {}
+	if K.on then
+		if not (card and card.Parent) then build() end
+		card.Visible = true
+		conns[1] = UserInputService.InputBegan:Connect(function(i, gp) onInput(i, gp, true) end)
+		conns[2] = UserInputService.InputEnded:Connect(function(i, gp) onInput(i, gp, false) end)
+		local acc = 0
+		conns[3] = RunService.Heartbeat:Connect(function(dt)
+			acc += dt
+			if acc < 0.1 then return end
+			acc = 0
+			local now = os.clock()
+			for name, list in clicks do
+				while list[1] and now - list[1] > 1 do table.remove(list, 1) end
+				if cpsLabels[name] then cpsLabels[name].Text = #list .. " CPS" end
+			end
+		end)
+	elseif card then
+		card.Visible = false
+		for name in keys do press(name, false) end
+	end
+	save()
+end
+
+env.__nvKeystrokesCleanup = function()
+	for _, c in conns do c:Disconnect() end
+	if card then card:Destroy() end
+	if holder then holder:Destroy() end
+end
+
+if K.on then task.defer(set, true) end
+
+return {
+	PluginName = "Keystrokes",
+	PluginDescription = "Shows your keys and clicks on screen",
+	Commands = {
+		keystrokes = {
+			ListName = "keystrokes",
+			Description = "Show or hide the keystrokes overlay (drag to move)",
+			Aliases = {"ks"},
+			Function = function(args, speaker)
+				set(not K.on)
+				notify("Keystrokes", K.on and "Shown" or "Hidden")
+			end,
+		},
+	},
+}

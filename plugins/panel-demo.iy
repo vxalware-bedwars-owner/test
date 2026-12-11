@@ -1,0 +1,44 @@
+local ui
+local infJump = false
+local jumpConn
+
+local function build()
+	ui = Novoline.Panel("Panel Demo", 300)
+	ui:Label("Made by a plugin")
+	ui:Toggle("Infinite jump", false, function(on)
+		infJump = on
+		if on and not jumpConn then
+			jumpConn = UserInputService.JumpRequest:Connect(function()
+				local hum = Players.LocalPlayer.Character and Players.LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+				if infJump and hum then hum:ChangeState(Enum.HumanoidStateType.Jumping) end
+			end)
+		end
+	end, "Jump in the air", "arrowup")
+	ui:Slider("Walk speed", 16, 120, 16, function(value)
+		local hum = Players.LocalPlayer.Character and Players.LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+		if hum then hum.WalkSpeed = value end
+	end)
+	ui:Input("Type and press enter", function(text)
+		notify("Panel Demo", text)
+	end, "edit")
+	ui:Button("Run fps command", function()
+		execCmd("fps")
+	end, "play")
+end
+
+return {
+	PluginName = "Panel Demo",
+	PluginDescription = "Custom panel example",
+	Commands = {
+		demopanel = {
+			ListName = "demopanel",
+			Description = "Opens the demo panel",
+			Aliases = {"dp"},
+			Function = function(args, speaker)
+				if not Novoline then return notify("Panel Demo", "Panels need Novoline") end
+				if not ui then build() end
+				ui:Toggled()
+			end,
+		},
+	},
+}
